@@ -45,6 +45,18 @@
 
 ## 📖 项目简介
 
+<div align="center" style="background-color: #f0f9ff; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+  <h3>🚀 新功能：智能聚合搜索 (Aggregator)</h3>
+  <p><strong>一站式搜索 XHS/Zhihu/Weibo + 官网权威数据 + AI 智能总结</strong></p>
+  <p>👉 <a href="docs/README_AGGREGATOR.md"><strong>点击查看使用文档</strong></a></p>
+  <ul style="text-align: left; display: inline-block;">
+    <li>🔍 <strong>多源聚合</strong>：同时抓取社媒与官网</li>
+    <li>🧠 <strong>智能意图</strong>：自动识别用户搜索意图</li>
+    <li>📥 <strong>深度采集</strong>：自动抓取正文与评论</li>
+    <li>💾 <strong>数据归档</strong>：自动保存历史报告</li>
+  </ul>
+</div>
+
 一个功能强大的**多平台自媒体数据采集工具**，支持小红书、抖音、快手、B站、微博、贴吧、知乎等主流平台的公开信息抓取。
 
 ### 🔧 技术原理

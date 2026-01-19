@@ -19,7 +19,7 @@
 
 # 基础配置
 PLATFORM = "xhs"  # 平台，xhs | dy | ks | bili | wb | tieba | zhihu
-KEYWORDS = "编程副业,编程兼职"  # 关键词搜索配置，以英文逗号分隔
+KEYWORDS = "英国留学"  # 关键词搜索配置，以英文逗号分隔
 LOGIN_TYPE = "qrcode"  # qrcode or phone or cookie
 COOKIES = ""
 CRAWLER_TYPE = (
@@ -116,6 +116,19 @@ FONT_PATH = "./docs/STZHONGS.TTF"
 
 # 爬取间隔时间
 CRAWLER_MAX_SLEEP_SEC = 2
+
+# ==================== 多平台聚合模式配置 ====================
+# 是否启用多平台聚合模式（如果启用，将忽略单平台配置）
+ENABLE_MULTI_PLATFORM = False
+
+# 要爬取的平台列表（当 ENABLE_MULTI_PLATFORM=True 时生效）
+# 示例: ["xhs", "dy", "ks", "bili", "wb", "tieba", "zhihu"]
+# 或者使用 "all" 表示所有平台
+MULTI_PLATFORM_LIST = []
+
+# 多平台并发控制
+MAX_CONCURRENT_PLATFORMS = 3  # 同时运行的最大平台数量
+PLATFORM_DELAY_SECONDS = 5    # 平台启动间隔（秒），避免资源竞争
 
 from .bilibili_config import *
 from .xhs_config import *

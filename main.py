@@ -47,24 +47,7 @@ from tools.async_file_writer import AsyncFileWriter
 from var import crawler_type_var
 
 
-class CrawlerFactory:
-    CRAWLERS: dict[str, Type[AbstractCrawler]] = {
-        "xhs": XiaoHongShuCrawler,
-        "dy": DouYinCrawler,
-        "ks": KuaishouCrawler,
-        "bili": BilibiliCrawler,
-        "wb": WeiboCrawler,
-        "tieba": TieBaCrawler,
-        "zhihu": ZhihuCrawler,
-    }
-
-    @staticmethod
-    def create_crawler(platform: str) -> AbstractCrawler:
-        crawler_class = CrawlerFactory.CRAWLERS.get(platform)
-        if not crawler_class:
-            supported = ", ".join(sorted(CrawlerFactory.CRAWLERS))
-            raise ValueError(f"Invalid media platform: {platform!r}. Supported: {supported}")
-        return crawler_class()
+from base.factory import CrawlerFactory
 
 
 crawler: Optional[AbstractCrawler] = None
@@ -106,6 +89,43 @@ async def main() -> None:
         print(f"Database {args.init_db} initialized successfully.")
         return
 
+    # 检查是否启用多平台聚合模式
+    if config.ENABLE_MULTI_PLATFORM and config.MULTI_PLATFORM_LIST:
+        print("\n" + "=" * 80)
+        print("🚀 多平台聚合爬取模式已启用")
+        print("=" * 80)
+        print(f"平台列表: {', '.join([p for p in config.MULTI_PLATFORM_LIST])}")
+        print(f"关键词: {config.KEYWORDS}")
+        print(f"爬取类型: {config.CRAWLER_TYPE}")
+        print(f"最大并发数: {config.MAX_CONCURRENT_PLATFORMS}")
+        print("=" * 80 + "\n")
+
+        # 导入多平台控制器
+        from tools.multi_platform_controller import MultiPlatformController
+
+        # 创建控制器
+        controller = MultiPlatformController(
+            platforms=config.MULTI_PLATFORM_LIST,
+            keywords=config.KEYWORDS,
+            crawler_type=config.CRAWLER_TYPE,
+            max_concurrent=config.MAX_CONCURRENT_PLATFORMS,
+            delay_between_platforms=config.PLATFORM_DELAY_SECONDS,
+        )
+
+        # 执行多平台爬取
+        results = await controller.crawl_all_platforms()
+
+        # 打印最终结果
+        print("\n" + "=" * 80)
+        print("📊 多平台爬取任务完成!")
+        print(f"成功: {results['success_count']} 个平台")
+        print(f"失败: {results['failed_count']} 个平台")
+        print(f"总耗时: {results['duration']:.1f} 秒")
+        print("=" * 80)
+
+        return
+
+    # 单平台模式（原有逻辑）
     crawler = CrawlerFactory.create_crawler(platform=config.PLATFORM)
     await crawler.start()
 

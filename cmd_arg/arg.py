@@ -149,6 +149,14 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
                 rich_help_panel="Basic Configuration",
             ),
         ] = _coerce_enum(PlatformEnum, config.PLATFORM, PlatformEnum.XHS),
+        platforms: Annotated[
+            str,
+            typer.Option(
+                "--platforms",
+                help="Multiple platforms for concurrent crawling (e.g., 'xhs,dy,bili' or 'all' for all platforms)",
+                rich_help_panel="Multi-Platform Configuration",
+            ),
+        ] = "",
         lt: Annotated[
             LoginTypeEnum,
             typer.Option(
@@ -262,6 +270,19 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
         specified_id_list = [id.strip() for id in specified_id.split(",") if id.strip()] if specified_id else []
         creator_id_list = [id.strip() for id in creator_id.split(",") if id.strip()] if creator_id else []
 
+        # Parse platforms parameter for multi-platform mode
+        platforms_list = []
+        if platforms:
+            if platforms.lower() == "all":
+                # All supported platforms
+                platforms_list = ["xhs", "dy", "ks", "bili", "wb", "tieba", "zhihu"]
+            else:
+                # Parse comma-separated platforms
+                platforms_list = [p.strip() for p in platforms.split(",") if p.strip()]
+                # Validate platforms
+                valid_platforms = ["xhs", "dy", "ks", "bili", "wb", "tieba", "zhihu"]
+                platforms_list = [p for p in platforms_list if p in valid_platforms]
+
         # override global config
         config.PLATFORM = platform.value
         config.LOGIN_TYPE = lt.value
@@ -274,6 +295,11 @@ async def parse_cmd(argv: Optional[Sequence[str]] = None):
         config.CDP_HEADLESS = enable_headless
         config.SAVE_DATA_OPTION = save_data_option.value
         config.COOKIES = cookies
+
+        # Set multi-platform mode
+        if platforms_list:
+            config.ENABLE_MULTI_PLATFORM = True
+            config.MULTI_PLATFORM_LIST = platforms_list
 
         # Set platform-specific ID lists for detail/creator mode
         if specified_id_list:

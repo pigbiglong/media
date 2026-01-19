@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaCrawler 聚合搜索</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .markdown-body h1 { font-size: 1.5rem; font-weight: bold; margin-bottom: 1rem; }
+        .markdown-body h2 { font-size: 1.25rem; font-weight: bold; margin-top: 1.5rem; margin-bottom: 0.75rem; }
+        .markdown-body h3 { font-size: 1.1rem; font-weight: bold; margin-top: 1rem; margin-bottom: 0.5rem; }
+        .markdown-body ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; }
+        .markdown-body p { margin-bottom: 0.75rem; line-height: 1.6; }
+        .markdown-body blockquote { border-left: 4px solid #e5e7eb; padding-left: 1rem; color: #4b5563; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-4xl">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">MediaCrawler 聚合搜索</h1>
+            <p class="text-gray-600">一次搜索，汇总小红书、知乎、微博等多平台信息</p>
+        </header>
+
+        <!-- Search Box -->
+        <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+            <div class="flex flex-col gap-4">
+                <input 
+                    v-model="query" 
+                    @keyup.enter="startSearch"
+                    type="text" 
+                    placeholder="输入你想了解的内容，例如：悉尼大学申请条件" 
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                    :disabled="loading"
+                >
+                
+                <div class="flex flex-wrap gap-4 items-center">
+                    <span class="text-gray-700 font-medium">选择平台:</span>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" v-model="platforms" value="xhs" class="form-checkbox h-5 w-5 text-blue-600">
+                        <span class="ml-2 text-gray-700">小红书</span>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" v-model="platforms" value="zhihu" class="form-checkbox h-5 w-5 text-blue-600">
+                        <span class="ml-2 text-gray-700">知乎</span>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" v-model="platforms" value="wb" class="form-checkbox h-5 w-5 text-blue-600">
+                        <span class="ml-2 text-gray-700">微博</span>
+                    </label>
+                </div>
+
+                <button 
+                    @click="startSearch" 
+                    :disabled="loading || !query.trim()"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center"
+                >
+                    <span v-if="loading">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        搜索中...
+                    </span>
+                    <span v-else>开始搜索</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Advanced Options -->
+        <div class="mb-6">
+            <button @click="showAdvanced = !showAdvanced" class="text-sm text-blue-600 hover:text-blue-800 flex items-center font-medium">
+                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                高级搜索选项
+            </button>
+            <div v-if="showAdvanced" class="mt-3 p-4 bg-gray-50 rounded-lg border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">排序策略</label>
+                    <select v-model="sortType" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm">
+                        <option value="general">综合热度 (推荐)</option>
+                        <option value="new">最新发布 (时效性)</option>
+                        <option value="mixed">混合模式 (热度+最新)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">抓取数量 (每平台)</label>
+                    <input v-model="limit" type="number" min="1" max="500" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder="默认 20">
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Log -->
+        <div v-if="logs.length > 0 && loading" class="bg-gray-900 text-green-400 rounded-xl shadow-md p-4 mb-8 font-mono text-sm h-48 overflow-y-auto">
+            <div v-for="(log, index) in logs" :key="index" class="mb-1">
+                <span class="text-gray-500">[{{ log.time }}]</span> 
+                <span :class="{'text-yellow-400': log.status === 'crawling', 'text-red-400': log.status === 'error', 'text-blue-400': log.status === 'summarizing'}">
+                    {{ log.message }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Result Section -->
+        <div v-if="result" class="bg-white rounded-xl shadow-md p-8 mb-8">
+            <div class="flex items-center justify-between mb-6 border-b pb-4">
+                <h2 class="text-2xl font-bold text-gray-800">AI 总结报告</h2>
+                <div class="flex gap-2">
+                    <button @click="shareReport" v-if="result.report_id" class="text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded flex items-center transition">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                        分享报告
+                    </button>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1.5 rounded flex items-center">GPT-4o Generated</span>
+                </div>
+            </div>
+
+            <!-- Intent Analysis -->
+            <div v-if="result.analysis && result.analysis.intent" class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="bg-blue-100 p-2 rounded-full text-blue-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="font-bold text-blue-900 mb-2 text-sm uppercase tracking-wide">搜索意图分析</h3>
+                        <div class="text-sm text-blue-800 grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-2">
+                            <div><span class="font-semibold text-blue-600">核心意图:</span> {{ result.analysis.intent }}</div>
+                            <div v-if="result.analysis.university"><span class="font-semibold text-blue-600">目标高校:</span> {{ result.analysis.university }}</div>
+                            <div v-if="result.analysis.keywords"><span class="font-semibold text-blue-600">优化关键词:</span> {{ result.analysis.keywords.join(', ') }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="markdown-body text-gray-700" v-html="parsedSummary"></div>
+
+            <!-- Official Data -->
+            <div v-if="result.official_data && result.official_data.length > 0" class="mt-8 pt-6 border-t border-gray-100">
+                <h3 class="text-lg font-bold text-green-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                    官方网站权威数据
+                </h3>
+                <div class="grid gap-4">
+                    <div v-for="(item, idx) in result.official_data" :key="idx" class="bg-green-50 p-4 rounded-lg border border-green-100 hover:shadow-md transition-shadow">
+                        <a :href="item.url" target="_blank" class="font-bold text-green-900 hover:underline mb-2 block flex items-center gap-2">
+                            {{ item.title }}
+                            <svg class="w-4 h-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                        </a>
+                        <p class="text-sm text-gray-700 line-clamp-3 leading-relaxed">{{ item.content }}</p>
+                        <div class="mt-2 text-xs text-green-600 truncate font-mono bg-green-100 inline-block px-2 py-0.5 rounded">{{ item.url }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- General Web Data -->
+            <div v-if="result.general_web_data && result.general_web_data.length > 0" class="mt-8 pt-6 border-t border-gray-100">
+                <h3 class="text-lg font-bold text-indigo-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
+                    全网相关资讯
+                </h3>
+                <div class="grid gap-4">
+                    <div v-for="(item, idx) in result.general_web_data" :key="idx" class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 hover:shadow-md transition-shadow">
+                        <a :href="item.url" target="_blank" class="font-bold text-indigo-900 hover:underline mb-2 block flex items-center gap-2">
+                            {{ item.title }}
+                            <svg class="w-4 h-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                        </a>
+                        <p class="text-sm text-gray-700 line-clamp-3 leading-relaxed">{{ item.content }}</p>
+                        <div class="mt-2 text-xs text-indigo-600 truncate font-mono bg-indigo-100 inline-block px-2 py-0.5 rounded">{{ item.url }}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-8 pt-6 border-t border-gray-100">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">参考来源</h3>
+                <div v-for="(posts, platform) in result.posts" :key="platform" class="mb-4">
+                    <h4 class="font-semibold text-gray-700 mb-2 flex items-center capitalize">
+                        {{ platformName(platform) }} 
+                        <span class="ml-2 text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">{{ posts.length }} 条</span>
+                    </h4>
+                    <div class="grid gap-3 md:grid-cols-2">
+                        <div v-for="(post, idx) in posts.slice(0, 4)" :key="idx" class="bg-gray-50 p-3 rounded border border-gray-200 text-sm">
+                            <div class="font-medium text-gray-800 truncate">{{ post.title || '无标题' }}</div>
+                            <div class="text-gray-500 mt-1 flex justify-between">
+                                <span>{{ post.nickname || post.user_name || '用户' }}</span>
+                                <span>❤️ {{ post.liked_count || post.like_count || 0 }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue
+
+        createApp({
+            setup() {
+                const query = ref('')
+                const platforms = ref(['xhs', 'zhihu', 'wb'])
+                const loading = ref(false)
+                const logs = ref([])
+                const result = ref(null)
+                
+                // Advanced Options
+                const showAdvanced = ref(false)
+                const sortType = ref('general')
+                const limit = ref('20')
+                
+                let ws = null
+
+                const parsedSummary = computed(() => {
+                    if (result.value && result.value.summary) {
+                        return marked.parse(result.value.summary)
+                    }
+                    return ''
+                })
+
+                const platformName = (code) => {
+                    const map = {
+                        'xhs': '小红书',
+                        'zhihu': '知乎',
+                        'wb': '微博',
+                        'dy': '抖音',
+                        'bili': 'B站'
+                    }
+                    return map[code] || code
+                }
+
+                const addLog = (status, message) => {
+                    const time = new Date().toLocaleTimeString()
+                    logs.value.unshift({ time, status, message })
+                }
+
+                const startSearch = () => {
+                    if (!query.value.trim()) return
+                    
+                    loading.value = true
+                    logs.value = []
+                    result.value = null
+                    
+                    // Connect WebSocket
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+                    const wsUrl = `${protocol}//${window.location.host}/api/aggregator/ws`
+                    
+                    ws = new WebSocket(wsUrl)
+                    
+                    ws.onopen = () => {
+                        addLog('system', 'Connected to server...')
+                        ws.send(JSON.stringify({
+                            query: query.value,
+                            platforms: platforms.value,
+                            sort_type: sortType.value,
+                            limit: parseInt(limit.value)
+                        }))
+                    }
+                    
+                    ws.onmessage = (event) => {
+                        const data = JSON.parse(event.data)
+                        
+                        if (data.status === 'result') {
+                            result.value = data.data
+                            loading.value = false
+                            ws.close()
+                            
+                            // Update URL with report_id without reloading
+                            if (result.value.report_id) {
+                                const newUrl = `${window.location.pathname}?report_id=${result.value.report_id}`
+                                window.history.pushState({path: newUrl}, '', newUrl)
+                            }
+                        } else if (data.status === 'error') {
+                            addLog('error', data.message)
+                            // Do NOT close connection on platform errors, wait for other platforms
+                        } else {
+                            addLog(data.status, data.message)
+                        }
+                    }
+                    
+                    ws.onerror = (error) => {
+                        addLog('error', 'WebSocket connection failed')
+                        loading.value = false
+                    }
+                    
+                    ws.onclose = () => {
+                        if (loading.value) {
+                            // If closed unexpectedly
+                            // addLog('system', 'Connection closed')
+                        }
+                    }
+                }
+                
+                const loadReport = async (reportId) => {
+                    try {
+                        loading.value = true
+                        const res = await fetch(`/api/aggregator/report/${reportId}`)
+                        const data = await res.json()
+                        if (data.error) {
+                            alert('Report not found')
+                        } else {
+                            result.value = data
+                            query.value = data.query
+                        }
+                    } catch (e) {
+                        console.error(e)
+                    } finally {
+                        loading.value = false
+                    }
+                }
+                
+                const shareReport = () => {
+                    if (!result.value || !result.value.report_id) return
+                    const url = `${window.location.origin}${window.location.pathname}?report_id=${result.value.report_id}`
+                    navigator.clipboard.writeText(url).then(() => {
+                        alert('报告链接已复制到剪贴板！\n' + url)
+                    })
+                }
+                
+                onMounted(() => {
+                    // Check URL params for report_id
+                    const urlParams = new URLSearchParams(window.location.search)
+                    const reportId = urlParams.get('report_id')
+                    if (reportId) {
+                        loadReport(reportId)
+                    }
+                })
+
+                return {
+                    query,
+                    platforms,
+                    loading,
+                    logs,
+                    result,
+                    parsedSummary,
+                    startSearch,
+                    platformName,
+                    showAdvanced,
+                    sortType,
+                    limit,
+                    shareReport
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>

@@ -30,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-from .routers import crawler_router, data_router, websocket_router
+from .routers import crawler_router, data_router, websocket_router, aggregator_router
 
 app = FastAPI(
     title="MediaCrawler WebUI API",
@@ -59,6 +59,7 @@ app.add_middleware(
 app.include_router(crawler_router, prefix="/api")
 app.include_router(data_router, prefix="/api")
 app.include_router(websocket_router, prefix="/api")
+app.include_router(aggregator_router, prefix="/api")
 
 
 @app.get("/")
@@ -72,6 +73,18 @@ async def serve_frontend():
         "version": "1.0.0",
         "docs": "/docs",
         "note": "WebUI not found, please build it first: cd webui && npm run build"
+    }
+
+
+@app.get("/aggregator")
+async def serve_aggregator():
+    """Return aggregator page"""
+    page_path = os.path.join(WEBUI_DIR, "aggregator.html")
+    if os.path.exists(page_path):
+        return FileResponse(page_path)
+    return {
+        "message": "Aggregator Page Not Found",
+        "path": page_path
     }
 
 
